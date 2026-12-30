@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ruang Anggaran — Opsi Pemetaan SOURCE &amp; Laporan Supplier</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f8f7; --card: #ffffff; --ink: #17211c; --muted: #5a6961;
+      --line: #dce4df; --accent: #14532d; --accent-2: #166534;
+      --cta: #ea580c; --cta-2: #c2410c;
+      --err-bg: #fef2f2; --err-line: #fecaca; --err-ink: #991b1b;
+      --ok-bg: #f0fdf4; --ok-ink: #166534; --warn-bg: #fef9c3; --warn-ink: #854d0e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.5; }
+    .wrap { max-width: 1280px; margin: 28px auto; padding: 0 16px; }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .sub { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+    .grid { display: grid; grid-template-columns: 2.4fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+    .card h2 { margin: 0 0 4px; font-size: 16px; }
+    .hint { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+    .files { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 600px) { .files { grid-template-columns: 1fr; } }
+    .drop { border: 1.5px dashed #b7c7bd; border-radius: 10px; padding: 14px; text-align: center; cursor: pointer; background: #fbfdfb; }
+    .drop:hover { border-color: var(--accent); background: var(--ok-bg); }
+    .drop input { display: none; }
+    .drop strong { display: block; font-size: 14px; }
+    .drop small { color: var(--muted); font-size: 12px; }
+    .status { margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--ok-ink); }
+    .status.err { color: var(--err-ink); }
+    .defaults-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 900px) { .defaults-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .defaults-grid, .row-2 { grid-template-columns: 1fr; } }
+    label.field-label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    select, input[type="number"], input[type="text"] {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; background: #fff; color: var(--ink);
+    }
+    .supplier-box { position: relative; grid-column: span 3; }
+    @media (max-width: 900px) { .supplier-box { grid-column: span 2; } }
+    @media (max-width: 600px) { .supplier-box { grid-column: span 1; } }
+    .search-row { display: flex; gap: 8px; margin-bottom: 6px; }
+    .search-results {
+      display: none; position: relative; max-height: 190px; overflow-y: auto;
+      border: 1px solid var(--line); border-radius: 8px; background: #fff; margin-bottom: 8px;
+    }
+    .search-results button {
+      display: block; width: 100%; text-align: left; background: #fff; color: var(--ink);
+      border-radius: 0; padding: 7px 10px; font-size: 12.5px; font-weight: 500; border-bottom: 1px solid #eef2f0;
+    }
+    .search-results button:last-child { border-bottom: 0; }
+    .search-results button:hover { background: var(--ok-bg); color: var(--ok-ink); }
+    .row-sup-wrap { min-width: 240px; }
+    .row-sup-results {
+      display: none; max-height: 140px; overflow-y: auto; border: 1px solid var(--line);
+      border-radius: 6px; background: #fff; margin-top: 4px;
+    }
+    .row-sup-results button {
+      display: block; width: 100%; text-align: left; background: #fff; color: var(--ink);
+      border-radius: 0; padding: 5px 8px; font-size: 11.5px; font-weight: 500; border-bottom: 1px solid #eef2f0;
+    }
+    .row-sup-results button:last-child { border-bottom: 0; }
+    .row-sup-results button:hover { background: var(--ok-bg); color: var(--ok-ink); }
+    .defaults-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid #eef2f0; font-size: 12px; color: var(--muted); }
+    .actions { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+    button { border: 0; border-radius: 8px; padding: 9px 15px; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-2); }
+    .btn-cta { background: var(--cta); color: #fff; }
+    .btn-cta:hover { background: var(--cta-2); }
+    .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+    .btn-sm { padding: 7px 11px; font-size: 12px; white-space: nowrap; }
+    .alert { background: var(--err-bg); border: 1px solid var(--err-line); color: var(--err-ink); padding: 12px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 13px; display: none; }
+    ul.checklist { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+    ul.checklist li { padding: 6px 0; border-bottom: 1px solid #eef2f0; }
+    ul.checklist li:last-child { border-bottom: 0; }
+    .result-box { display: none; margin-top: 14px; }
+    .tabs { display: flex; gap: 8px; margin-top: 14px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+    .tab-btn { background: #eef2f0; color: var(--ink); padding: 7px 13px; font-size: 12.5px; border-radius: 8px; }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+    th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; white-space: nowrap; vertical-align: top; }
+    th { background: #f2f6f4; }
+    td input, td select { padding: 4px 6px; font-size: 11.5px; min-width: 110px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-ink); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-ink); }
+    .kpi { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; align-items: center; }
+    .kpi span { background: #f2f6f4; border: 1px solid var(--line); padding: 5px 10px; border-radius: 8px; font-weight: 600; }
+    .report-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    .report-toolbar input { max-width: 280px; }
+    .report-toolbar select { max-width: 190px; }
+    .sub-note { display: block; color: var(--muted); font-size: 10.5px; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Ruang Anggaran</h1>
+    <p class="sub">Pemetaan mengikuti <code>SOURCE</code>: <strong>Jenis Anggaran</strong> (Barang/Jasa), <strong>Jenis Aset</strong> manual per baris (Biaya/Inventaris), <strong>Tagihan</strong> (Ditagihkan/Tidak ditagihkan), <strong>5 item ke samping</strong>, <strong>Semua baris tanpa batas</strong>, <strong>Semua Bulan (Jan–Des)</strong>, dan <strong>Laporan Supplier</strong>.</p>
+
+    <div id="alertBox" class="alert"></div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>Berkas Excel</h2>
+          <p class="hint">Unggah template anggaran (otomatis memperbarui opsi dari <code>SOURCE</code>) dan data bulanan.</p>
+          <div class="files">
+            <label class="drop">
+              <input type="file" id="fileTemplate" accept=".xlsx,.xls" />
+              <strong>Template anggaran</strong>
+              <small>Sheet SOURCE dan DATA UPLOAD</small>
+              <div class="status" id="statusTemplate">Belum dipilih</div>
+            </label>
+            <label class="drop">
+              <input type="file" id="fileSource" accept=".xlsx,.xls" />
+              <strong>Data bulanan</strong>
+              <small>Mendukung kolom Tanggal / Bulan</small>
+              <div class="status" id="statusSource">Belum dipilih</div>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Set Default / Isi Otomatis Massal</h2>
+          <p class="hint"><strong>Jenis Aset</strong> tidak ditimpa massal—diatur manual per baris (<code>Biaya</code> / <code>Inventaris</code>). <strong>Tagihan</strong> dikunci ke <code>Ditagihkan</code> / <code>Tidak ditagihkan</code>. <strong>perihal</strong> &amp; <strong>keterangan_anggaran</strong> otomatis mengikuti nama barang <strong>Item 1</strong> (tetap bisa diedit manual di pratinjau). Kolom yang kosong akan <strong>dibiarkan kosong</strong>.</p>
+
+          <div class="defaults-grid">
+            <div><label class="field-label" for="defCabang">Cabang</label><select id="defCabang"></select></div>
+            <div><label class="field-label" for="defDivisi">Divisi</label><select id="defDivisi"></select></div>
+            <div>
+              <label class="field-label" for="defJenisAnggaran">Jenis Anggaran</label>
+              <select id="defJenisAnggaran">
+                <option value="Barang">Barang</option>
+                <option value="Jasa">Jasa</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="defTagihan">Tagihan</label>
+              <select id="defTagihan">
+                <option value="Ditagihkan">Ditagihkan</option>
+                <option value="Tidak ditagihkan">Tidak ditagihkan</option>
+              </select>
+            </div>
+            <div><label class="field-label" for="defPPN">PPN</label><select id="defPPN"></select></div>
+            <div><label class="field-label" for="defPPH">PPH</label><select id="defPPH"></select></div>
+            <div>
+              <label class="field-label" for="defKebutuhan">Kebutuhan</label>
+              <input type="text" id="defKebutuhan" list="kebutuhanList" value="Operasional Kantor" />
+              <datalist id="kebutuhanList">
+                <option value="Operasional Kantor"></option>
+                <option value=""></option>
+              </datalist>
+            </div>
+            <div><label class="field-label" for="defDari">Dari</label><input type="text" id="defDari" placeholder="Nama pengaju" /></div>
+            <div><label class="field-label" for="defKepada">Kepada</label><input type="text" id="defKepada" placeholder="Tujuan / Atasan" /></div>
+
+            <div class="supplier-box">
+              <label class="field-label" for="searchSupplierDef">Cari &amp; Pilih Supplier (SOURCE)</label>
+              <div class="search-row">
+                <input type="text" id="searchSupplierDef" placeholder="Ketik nama supplier untuk mencari (mis. MITRA TONER, Atlantic Toner, TOKO ALIF, TOKO ALOIF)..." autocomplete="off" />
+                <button type="button" class="btn-ghost btn-sm" id="btnClearSupplierSearch">Bersihkan</button>
+              </div>
+              <div id="supplierSearchResults" class="search-results"></div>
+              <input type="text" id="defSupplier" list="supplierList" placeholder="Kosongkan agar ikut data bulanan / nilai supplier terpilih..." />
+              <datalist id="supplierList"></datalist>
+            </div>
+          </div>
+
+          <div class="defaults-foot">
+            <span id="sourceCountInfo">Memuat opsi SOURCE...</span>
+            <button type="button" class="btn-cta" id="btnApplyAll">Terapkan ke Semua Baris</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Periode anggaran</h2>
+          <p class="hint">Pilih satu bulan, atau <strong>Semua Bulan (Januari - Desember)</strong> untuk memproses seluruh bulan.</p>
+          <div class="row-2">
+            <div>
+              <label class="field-label" for="bulanSelect">Bulan</label>
+              <select id="bulanSelect">
+                <option value="all" selected>Semua Bulan (Januari - Desember)</option>
+                <option value="1">Januari</option><option value="2">Februari</option><option value="3">Maret</option>
+                <option value="4">April</option><option value="5">Mei</option><option value="6">Juni</option>
+                <option value="7">Juli</option><option value="8">Agustus</option><option value="9">September</option>
+                <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="tahunInput">Tahun (Opsional)</label>
+              <input type="number" id="tahunInput" value="2026" placeholder="Kosongkan untuk semua tahun" />
+            </div>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn-primary" id="btnProses">Proses Excel →</button>
+            <button type="button" class="btn-ghost" id="btnReset">Atur ulang</button>
+          </div>
+
+          <div id="resultBox" class="result-box">
+            <div id="summaryText" class="status"></div>
+            <div class="actions">
+              <button type="button" class="btn-primary" id="btnDownloadXlsx">Unduh Hasil (.xlsx)</button>
+              <button type="button" class="btn-ghost" id="btnDownloadReport">Unduh Laporan Supplier (.csv)</button>
+              <button type="button" class="btn-cta" id="btnApplySupplierMap">Terapkan Saran Supplier ke Baris</button>
+              <button type="button" class="btn-ghost" id="btnAutoMatchAll">Cocokkan Otomatis Saran</button>
+            </div>
+
+            <div class="tabs">
+              <button type="button" class="tab-btn active" data-tab="panelPreview">Pratinjau Upload (Semua Baris)</button>
+              <button type="button" class="tab-btn" data-tab="panelSupplier">Laporan Supplier</button>
+            </div>
+
+            <div id="panelPreview" class="tab-panel active">
+              <div style="overflow-x:auto;"><table id="previewTable"></table></div>
+            </div>
+
+            <div id="panelSupplier" class="tab-panel">
+              <div class="report-toolbar">
+                <input type="text" id="searchSupplierReport" placeholder="Cari supplier di laporan..." />
+                <select id="filterSupplierStatus">
+                  <option value="all">Semua status</option>
+                  <option value="unmatched">Belum cocok saja</option>
+                  <option value="matched">Cocok saja</option>
+                </select>
+                <div class="kpi" id="supplierKpi" style="margin-top:0;"></div>
+              </div>
+              <div style="overflow-x:auto;"><table id="supplierTable"></table></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Aturan Pemetaan</h2>
+          <ul class="checklist">
+            <li>Jenis Anggaran: 2 opsi (<code>Barang</code> / <code>Jasa</code>).</li>
+            <li>Jenis Aset: manual per baris (<code>Biaya</code> / <code>Inventaris</code>).</li>
+            <li>Tagihan: 2 opsi (<code>Ditagihkan</code> / <code>Tidak ditagihkan</code>).</li>
+            <li>Kolom di samping <strong>Kepada</strong>: <code>perihal</code> &amp; <code>keterangan_anggaran</code> otomatis sama dengan <strong>Item 1</strong> (bisa diedit manual).</li>
+            <li>Bagian yang kosong akan <strong>dibiarkan kosong</strong> (tidak diisi <code>-</code>).</li>
+            <li>Multi-item: hingga <strong>5 item ke samping</strong> (Item 1–5).</li>
+            <li>Jumlah baris: <strong>tanpa batas</strong> (semua baris ditampilkan).</li>
+            <li>Bulan: mendukung <strong>Januari–Desember</strong> atau satu bulan tertentu.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const JENIS_ANGGARAN_OPTIONS = ["Barang", "Jasa"];
+    const JENIS_ASET_OPTIONS = ["Biaya", "Inventaris"];
+    const TAGIHAN_OPTIONS = ["Ditagihkan", "Tidak ditagihkan"];
+    const REQUIRED_SUPPLIERS = ["TOKO ALIF", "TOKO ALOIF", "MITRA TONER", "Atlantic Toner"];
+
+    const DEFAULT_SOURCE = {
+      cabang: [
+        "SME-Jakarta","SME-Surabaya","SME-Bali","SME-Makasar","SME-Banjarmasin","SME-Pontianak","SME-Medan","SME-Semarang",
+        "SME-Balikpapan","SME-Palembang","SME-Solo","SME-Bandung","SME-Lampung","SME-Yogyakarta",
+        "FMU-Jakarta","FMU-Surabaya","FMU-Bali","FMU-Makasar","FMU-Banjarmasin","FMU-Pontianak","FMU-Medan","FMU-Semarang",
+        "FMU-Balikpapan","FMU-Palembang","FMU-Solo","FMU-Bandung","FMU-Lampung","FMU-Yogyakarta",
+        "TCI-Jakarta","TCI-Surabaya","TCI-Bali","TCI-Makasar","TCI-Banjarmasin","TCI-Pontianak","TCI-Medan","TCI-Semarang",
+        "SMC-Jakarta","SMC-Surabaya","SMC-Bali","SMC-Makasar","SMC-Banjarmasin","SMC-Pontianak","SMC-Medan","SMC-Semarang",
+        "TKIJakarta","TKISurabaya","TKIMedan","TKIPalembang","TKILampung","TKIYogyakarta","PDS-Jakarta","SMB-Jakarta"
+      ],
+      divisi: [
+        { code: "ITP", label: "IT Project & Teknisi" }, { code: "ITN", label: "IT Internal" }, { code: "ACC", label: "Accounting" },
+        { code: "BD", label: "BD" }, { code: "ADM", label: "Admin" }, { code: "FIN", label: "Finance" }, { code: "GA", label: "GA" },
+        { code: "ISO", label: "ISO & Digital Marketing" }, { code: "NOC", label: "NOC" }, { code: "MKT", label: "Marketing" },
+        { code: "HRD", label: "HRD" }, { code: "COL", label: "Collection" }, { code: "RND", label: "RnD" }, { code: "HDS", label: "Helpdesk" },
+        { code: "PDS", label: "Staff PDS" }, { code: "RnD2", label: "RnD2" }, { code: "Admin SMB", label: "Admin SMB" }, { code: "PDD", label: "Produk Development" }
+      ],
+      jenisAnggaran: [...JENIS_ANGGARAN_OPTIONS],
+      jenisAset: [...JENIS_ASET_OPTIONS],
+      tagihan: [...TAGIHAN_OPTIONS],
+      ppn: [
+        { code: "10", label: "10 (10%)" }, { code: "11", label: "11 (11%)" }, { code: "0", label: "0 (0%)" }, { code: "-", label: "- (Tanpa PPN)" }
+      ],
+      pph: [
+        { code: "PPH21-4", label: "PPH21-4 (4.2%)" }, { code: "PPH21-5", label: "PPH21-5 (5%)" }, { code: "PPH21-6", label: "PPH21-6 (6%)" },
+        { code: "PPH23-2", label: "PPH23-2 (2%)" }, { code: "0", label: "0 (PPH 0)" }, { code: "-", label: "- (Tanpa PPH)" }
+      ],
+      suppliers: [
+        "Toko 1","Toko 2","Toko 3","Other","TOKO ALIF","TOKO ALOIF","MITRA TONER","Atlantic Toner",
+        "CV. JAYACOM PERSADA MANDIRI","CV. ALPHABET INNOVATION","David Kurniawan",
+        "PT. ILUFA ABADI INDONESIA","PT. DAYA KARYA SYUKUR","CSC KOMPUTER","PT. SERIKAT DUO BUNGSU","TOKOPEDIA",
+        "PT. LINKSTARINDO MITRADATA","PT. NUSA CIPTA SOLUSI","Sinar Jaya Electronic","PT. CITRAWEB SOLUSI TEKNOLOGI",
+        "Infonet.co.id","TJE NEN","CV. ANUGERAH ABADI","EXELINDO COMM","PC One Computer","Flyingvoice Technology Co Ltd",
+        "PT. INTI GLOBAL NETWORK","CV. DB KLIK","PT. MITRA INFOSARANA","Payrollbozz","ST Computer","PT. DINAMIKA GUNA SARANA",
+        "KARAKTER MART","PT. MULTIPRO JAYA PRIMA","PT. SOPHOS TECHNOLOGY","GUNUNG RAYA 2","STORIES COMPUTER","KOMKOM",
+        "PT. TIKI JALUR NUGRAHA EKAKURIR (JNE Gajah Mada)","Proview","A MANDI","JAYA LESTARI COMPUTER","NATIONAL JAKARTA",
+        "SHOPEE","SUTORO","PT. TERRA NOVA INFORMATIKA","PT. AKSES MANDIRI INDONESIA","CV. VICMIC INDONESIA","PT. NETPHONIC SYSTEM",
+        "CV. Gemilang Sejati","PT. INFONET MITRA SEJATI","PT. INTERCORDER TECHNIK UTAMA","PT. SUBUR FURNITURE",
+        "Xiaomi Store Botani Square","OVO Dan GOPAY","PT. VINDORI ANUGERAH","Fifi Electronic","Bintang Logo",
+        "Febrianto","Wijaya Cipta Advertising","Git Aset","PT. Vindori Anugerah","PT. Rakhelindo Infodata",
+        "PT. Data Graha Elkomindo","PT. Bhinneka Mentari Dimensi","PT. MAHAKARYA INTI TECHNOLOGY","EVITEK","Konveksi BSK",
+        "PT Chandra Karya Pramuka","Street Jersey","PT. GLOBAL SOLUSINDO KOMPUDATA","Agana","PT Pasifik Citi Retailindo",
+        "PT. Cipta Solusi Informatika","PT. DERING SUARA INDONESIA","PT. BESTA REKANDA","Ir. Sutio Lisman","FRANSISKUS",
+        "M2M Notebook","LOTTE MART (Ciracas)","ANDI PERNADI","Pitriani","Rima Melati","OKTIZA DEVINA SPD",
+        "CV. MAJU SELARAS NETWORK","CV. ANDLIL MULTIGUNA","CV Alfa Electronic","PT Ace Hardware Indonesia Tbk",
+        "PT Cipta Solusi Perkasa","PT. PROFESIONAL NETWORK INDONESIA","PT FedEx Express International",
+        "PT. PROJECTINDO TEKNOWINDATA","HUSAMUDIN","FabunnyCreations.com","TB Baja Makmur","PT Atap Maju Bersama",
+        "RupaRupa Com Informa","Era Comtel","PT. YUCOM CAHAYA TEKNOLOGI","Rupa Rupa Ace Hardware","PT. RAJA NETWORK NUSANTARA",
+        "PT. SURYA ARTHA KOMPUTAMA","PT. SINAR MITRA CENDEKIA","PT. GLORIA JAYA UTAMA INDONESIA","PT. REF GROUP INDONESIA",
+        "PT. DATA CENTER NUSANTARA","PT. PASIFIK CIPTA MANDIRI","HEART ELECTRONIC","INDAHWATI",
+        "PT. BINTANG MAS REZEKI NUSANTARA","TALIQU","AKHJAT JUNAJAT","DENI NURGANI","PT. RAKAI DIGITAL INDONESIA",
+        "PT. UTAMA RACKINDO SEMESTA","PLN","Tika Fransisca S","PT. INDOTAMA NIAGA SEJAHTERA","CLOUD DNS LTD","SUMIATI",
+        "LODAND NETWORK","RODA MAS","AMALIYA SALAMAH","TS Design & Printing","Indosat HIFI","WAHANA CIPTA NUANSA",
+        "PT People Intelligence Indonesia","EDISON COMP","MEDIA JAYA COMPUTER","NATIONAL","PENDI","HERI AC",
+        "INDO CIPTA MANDIRI","PIONEER ELECTRIC","PT ASPIRASI HIDUP INDONESIA Tbk","ENG ELECTRIC",
+        "GLOBALNET","MADINA ELECTRIC","CAHAYA SUBUR","GOPAY","PT. EKA MAS REPUBLIK","PT. LINK NET TBK",
+        "INDO JAYA ELEKTRIK","TJONG ELECTRIC","DEWI TENNO JAYA","PANASONIC","GRAHA SARANA","RENOVASI BARU","BUDY JAYA",
+        "ESD COMPUTINDO","ANUGRAH TEHNIK","MAJU JAYA","PT GLOBAL TIKET NETWORK","OLYMPIC BADMINTON HALL",
+        "CV. UTAMA SETIA KARYA","CV. SINAR BUMI MAS","YUYU WAHYUDIN","CV. BERKAH JAYA ELEKTRIKA","EDISONANI",
+        "ABDULRAHMAN LUFTHI SE","KARYA UNGGUL","CAHAYA KENARI MAS","GAMA ELECTRONIC","PT. TELEKOMUNIKASI SELULAR",
+        "BERKAT JAYA","HANDRI","CAHAYA BARU","YULIA ART","RESTORAN SEDERHANA","Bestindo Sport Center","FATUR",
+        "PT XLSMART TELECOM SEJAHTERA TBK.","VPG","LION PARCEL","PT Fliptech Lentera Inspirasi Pertiwi",
+        "SURYA MAS COMPUTER","PT. SEJAHTERA MITRA SOLUSI","NUR IMAN","TB. BOROBUDUR","PT. BERKAH GARANSI NUSANTARA",
+        "PT SURYA DEWATA ABADI CITRA RASA","Sinar Baru Mulya 2","Supri Handoko","UD. Citra Kreasi Jakarta","ARIF JULKARNAEN",
+        "PT WAHANAARTHA RITELINDO","BIRO JASA SINAR BARU","PT Jasola Gading","PT. VISIONET DATA INTERNASIONAL",
+        "KREDIVO FINANCE INDONESIA","PT LION SUPER INDO","UD. PAYUNG MUSTIKA JAYA","SAUDARA SPORTS",
+        "PT. TELKOM INDONESIA PERSERO TBK","TELKOMSEL","PT. INOVASI INFORMATIKA INDONESIA","ANDRI HANENG",
+        "PT. Mega Adhitama Sejati","BAQIR","INDO JAYA ELECTRONIC","SINAR JAYA ELECTRIC","Warung Sate Haji Giyo Original",
+        "Maria Catering","PT. MUSTIKA CITRA RASA","PT. SURYA DEWATA ABADI CITRA RASA","MAMO","Surya Buana Putra Susanto",
+        "BAF ECO Move","EKSAN HADI","FAHRUL AZMI NASUTION","GNR","HANITA","ASPILUKI","KADIN INDONESIA JAKARTA",
+        "Pardi Gendaw Roni","PT SPRING VISION INDONESIA","PULAU MAS INDAH","MUSLIH","Stellar","LIA YUSLIANA",
+        "PT DATASCRIP","CV. SRIWIJAYA INTI GEMILANG","CV ACCESS DIGITAL SOLUSI","SUMONO","CV MUJI JAYA UTAMA",
+        "CV TELESINDO MITRA INOVASI","ADSQOO","DISNAKERTRANSGI JAKARTA UTARA","PT. Multitronika Mandiri",
+        "MEDIA DIGITAL SOLUTION","ERNA NOVIYANI","PT. TELEKOMUNIKASI INDONESIA TBK","HARIO RADIAN WIDAGDO","MORADON",
+        "JNT CARGO","HENDRA","PT Astra International Tbk","Finalhit","YANA","SYARIF","PT. GRIYA BANGUN PERSADA","TODI",
+        "NUNUNG","IRLI KARMILA","CV. MITRA SOLUSI TERPADU","DERRY YOGASWARA REF","IRFAN HARYADI H REF",
+        "WAHYU SETYO UTOMO REF","EDISONANI REF","MOHAMAD RIFQI VIRGIAWAN REF","GIYARNO REF","FAHRUL AZMI NASUTION REF",
+        "Saiful","Alibaba","STEFANUS RYAN LINARDO","SEMPURNA BARU","CAHYATI","DUNIA BAJA","RAYHAN","WAHYU SETYO UTOMO",
+        "TRUECALLER INTERNATIONAL LLP","GOOGLE DRIVE","PT. KARYA ANDALAN MANDIRI JAYA","VOGTEC","RAHMAT","HANDAL CARGO",
+        "PT. RJGF INTERNATIONAL INDONESIA","MAYA LESTARI","PERCETAKAN KALIBARU","PT VISIONET DATA INTERNATIONAL",
+        "PALANG MERAH INDONESIA","Hattori","GSS Safety Marine","YONO","MOSES","PT. JAYACOM ALPHA ELECTRONIC",
+        "ANEKA KERTAS JAYA","PT. FULINA OLINA","MONOTARO","BongaStore","Zettanindo Awan Persada","Google One","ARYA",
+        "BAYU","IRAWATI","EKA","ELEMEN CELLULAR","AMIN SULISTIYO","JATI JATNIKA","ASEP ROHMAN","FEBRI WAHYU RAMADHAN",
+        "RUDI KUSNAKA","SUKARNO","NUR SUSILO PRASETYO","MOHAMAD SIGIT PRAMONO","FRAYTODI ACHIRITA","DERRY YOGASWARA",
+        "STARLINK","PT. JAGA KARYA MANDIRI","RICKEN","SEIA RESTAURANT","SETIA CELL","AAN AMSARI","TARSONO",
+        "EKO AGUNG ARIYANTO","ZWIETSY MARTONO","HOLLAND BAKERY","MAULANA","AHMAD BUSTOMI","NULIA CATERING",
+        "CV. SPARTA COMPUTINDO TEKNOLOGI","PINUS FLORIST","WIRO SABLENG","KOI MEGA KUNINGAN","MUHID ARSYAD","DJOURNAL",
+        "SIMPATI JAYA","ANEKA SEAFOOD 38 BSD","STARBUCKS","VIRTUAL ACCOUNT BAF ECO MOVE","WOKRSTATION SOLUTIONS",
+        "PT. BERCA HARDAYAPERKASA","RUMAH SAKIT ISLAM SURABAYA JEMURSARI","NATASYA","PT. ASURANSI JIWA BCA","AMIR",
+        "PT FLO DIGITAL INDONESIA","PT TAALENTA DIGITAL INTELEKSIA","MY HARTONO","INDODEKOR",
+        "DIREKTORAT JENDRAL KEKAYAAN INTELEKTUAL","PT. TUAH MITRA BERSAMA","PT INTEGRASI DATA NUSANTARA","CHATGPT",
+        "PT. APLIKANUSA LINTASARTA","PT. SURGANYA MOTOR INDONESIA","PT. DUTA ANGGADA REALTY TBK",
+        "PT. NADI DIGITAL INDONESIA","GOOGLE CLOUD","PT. DANAMAS INSAN KREASI ANDALAN","PT. DIGIPLUS RITEL ADIPERKASA",
+        "CV. RAHMAT JAYA JASA","PT. ALPHACIPTA COMPUTINDO","SNAPY","SUPRIYONO","GBKP CILILITAN","ESKA COMPUTER",
+        "FRAMEWORK","FANI CELL","CV. RUMAHWEB INDONESIA","GARDA PRIMA SAFETY","MANDY","RIZKY","LION PRIMA",
+        "PT BOOSTER TEKNOLOGI INDONESIA","CV. MULTI KARYA SUKSES","ENTER KOMPUTER","PT. EXADAYA LOKA NIAGA",
+        "EXADAYA LOKA NIAGA","PT AVION VISI TEKNOLOGI","PT JOBSTREET INDONESIA","PT. MITRA BUNDA SURYATNI",
+        "BPJS KETENAGAKERJAAN","RS. CITRA MEDIKA DEPOK","AGUS SANTOSO","IRFAN HARYADI H","FLORIZIA FLORIST",
+        "RSUD CIBINONG","BINTANG RAYA","CV. ARVANTARA PERSADA","YOKO STUDIO","MARTINUS EDO KRISTIANTO","CLAUDE",
+        "BNI PRESTIGE","FINEGRAPHICS CO","EDWIN NAGA","MULTI COMPUTER","PT INDONESIA COMNETS PLUS","PLATINUM",
+        "PT. COLLECTIUS ASSET MANAGEMENT","Siska Liucillia The"
+      ]
+    };
+
+    const MONTH_NAMES = {
+      jan:1,januari:1,january:1,feb:2,februari:2,february:2,mar:3,maret:3,march:3,apr:4,april:4,
+      mei:5,may:5,jun:6,juni:6,june:6,jul:7,juli:7,july:7,agu:8,ags:8,agustus:8,august:8,
+      sep:9,sept:9,september:9,okt:10,oktober:10,october:10,nov:11,november:11,des:12,desember:12,december:12
+    };
+    const HEADER_ALIASES = {
+      tanggal:["tanggal","tgl","bulan","periode","tgl transaksi","tanggal transaksi","tanggal_voucher"],
+      supplier:["supplier","nama supplier","nama suplier","suplier","vendor","penyedia"],
+      item:["item","keterangan","uraian","nama barang","deskripsi"],
+      qty:["qty","jumlah","kuantitas"],
+      harga_satuan:["harga_satuan","harga satuan","harga","unit price"],
+      harga_total:["harga_total","total jumlah","subtotal","total"],
+      cabang:["cabang","area","kode cabang"], divisi:["divisi","dept","departemen"],
+      dari:["dari","pemohon","requestor"], kepada:["kepada","penerima","approval"],
+      perihal:["perihal","judul","subject"], jenis_anggaran:["jenis_anggaran","jenis anggaran"],
+      jenis_aset:["jenis_aset","jenis aset"], tagihan:["tagihan","status tagihan"],
+      ppn:["ppn"], pph:["pph"]
+    };
+
+    let activeSource = JSON.parse(JSON.stringify(DEFAULT_SOURCE));
+    let templateWorkbook = null, sourceAOAForExport = null, sourceRowsRaw = null, lastHeaderOnly = [], lastOutRows = [], lastSupplierReport = [];
+
+    const normKey = v => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+    const normSupplierKey = v => String(v ?? "")
+      .replace(/\u00A0/g, " ")
+      .trim()
+      .toLowerCase()
+      .replace(/[.,]+$/g, "")
+      .replace(/\s+/g, " ");
+    const escAttr = v => String(v ?? "").replace(/"/g, "&quot;");
+    const showAlert = msg => { const b = document.getElementById("alertBox"); b.textContent = msg; b.style.display = "block"; };
+    const clearAlert = () => { const b = document.getElementById("alertBox"); b.textContent = ""; b.style.display = "none"; };
+    const normalizeJenisAnggaran = v => normKey(v) === "jasa" ? "Jasa" : "Barang";
+    const normalizeJenisAset = v => normKey(v) === "inventaris" ? "Inventaris" : "Biaya";
+    const normalizeTagihan = v => {
+      const k = normKey(v);
+      return (k === "tidak ditagihkan" || k === "tidak di tagihkan" || k === "non-tagihan" || k === "tidak")
+        ? "Tidak ditagihkan"
+        : "Ditagihkan";
+    };
+
+    function formatDDMMYY(dateObj) {
+      if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return "";
+      const dd = String(dateObj.getDate()).padStart(2, "0");
+      const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const yy = String(dateObj.getFullYear()).slice(-2);
+      return `${dd}-${mm}-${yy}`;
+    }
+
+    function ensureRequiredSuppliers(list) {
+      REQUIRED_SUPPLIERS.forEach(req => {
+        if (!list.some(x => normSupplierKey(x) === normSupplierKey(req))) list.unshift(req);
+      });
+      return list;
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    function renderSupplierSearchResults(query) {
+      const box = document.getElementById("supplierSearchResults");
+      const q = normSupplierKey(query);
+      if (!q) { box.style.display = "none"; box.innerHTML = ""; return; }
+      const matches = activeSource.suppliers.filter(s => normSupplierKey(s).includes(q)).slice(0, 25);
+      if (!matches.length) {
+        box.innerHTML = `<button type="button" disabled>Tidak ada supplier cocok untuk "${query}"</button>`;
+        box.style.display = "block";
+        return;
+      }
+      box.innerHTML = matches.map(s => `<button type="button" data-val="${escAttr(s)}">${s}</button>`).join("");
+      box.style.display = "block";
+      box.querySelectorAll("button[data-val]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.getElementById("defSupplier").value = btn.dataset.val;
+          document.getElementById("searchSupplierDef").value = btn.dataset.val;
+          box.style.display = "none";
+        });
+      });
+    }
+
+    document.getElementById("searchSupplierDef").addEventListener("input", e => renderSupplierSearchResults(e.target.value));
+    document.getElementById("btnClearSupplierSearch").addEventListener("click", () => {
+      document.getElementById("searchSupplierDef").value = "";
+      document.getElementById("defSupplier").value = "";
+      renderSupplierSearchResults("");
+    });
+    document.getElementById("searchSupplierReport").addEventListener("input", () => renderSupplierReport());
+    document.getElementById("filterSupplierStatus").addEventListener("change", () => renderSupplierReport());
+
+    function populateOptions() {
+      const fill = (id, items, mapFn) => {
+        const el = document.getElementById(id);
+        const prev = el.value;
+        el.innerHTML = items.map(mapFn).join("");
+        if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
+      };
+      fill("defCabang", activeSource.cabang, c => `<option value="${c}">${c}</option>`);
+      fill("defDivisi", activeSource.divisi, d => `<option value="${d.code}">${d.code} | ${d.label}</option>`);
+      fill("defJenisAnggaran", JENIS_ANGGARAN_OPTIONS, v => `<option value="${v}">${v}</option>`);
+      fill("defTagihan", TAGIHAN_OPTIONS, v => `<option value="${v}">${v}</option>`);
+      fill("defPPN", activeSource.ppn, p => `<option value="${p.code}">${p.label}</option>`);
+      fill("defPPH", activeSource.pph, p => `<option value="${p.code}">${p.label}</option>`);
+
+      document.getElementById("supplierList").innerHTML =
+        activeSource.suppliers.map(s => `<option value="${escAttr(s)}"></option>`).join("");
+      document.getElementById("sourceCountInfo").textContent =
+        `SOURCE: ${activeSource.cabang.length} cabang · ${activeSource.divisi.length} divisi · ${activeSource.suppliers.length} supplier`;
+    }
+
+    function extractSourceFromWorkbook(wb) {
+      const ws = wb.Sheets["SOURCE"];
+      if (!ws) return;
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+      sourceAOAForExport = rows; // Simpan versi array bersih agar ekspor .xlsx tidak pernah korup/gagal
+      const sup = [], seenSup = new Set(), cab = [], seenCab = new Set();
+      const div = [], pph = [], ppn = [];
+
+      for (let r = 1; r < rows.length; r++) {
+        const s = String(rows[r][0] ?? "").trim();
+        if (s && !["supplier","kode nama supplier"].includes(normKey(s)) && !seenSup.has(normSupplierKey(s))) {
+          seenSup.add(normSupplierKey(s)); sup.push(s);
+        }
+        const c = String(rows[r][2] ?? "").trim();
+        if (c && !["cabang","kode cabang area"].includes(normKey(c)) && !seenCab.has(normKey(c))) {
+          seenCab.add(normKey(c)); cab.push(c);
+        }
+        const a = String(rows[r][4] ?? "").trim(), b = String(rows[r][5] ?? "").trim();
+        if (r >= 1 && r <= 5 && b && b !== "KODE") pph.push({ code: b, label: `${b} (${a})` });
+        if (r >= 10 && r <= 12 && b && b !== "KODE") ppn.push({ code: b, label: `${b} (${a})` });
+        if (r >= 17 && r <= 35 && b && b !== "KODE") div.push({ code: b, label: a || b });
+      }
+
+      if (cab.length) activeSource.cabang = cab;
+      if (div.length) activeSource.divisi = div;
+      activeSource.jenisAnggaran = [...JENIS_ANGGARAN_OPTIONS];
+      activeSource.jenisAset = [...JENIS_ASET_OPTIONS];
+      activeSource.tagihan = [...TAGIHAN_OPTIONS];
+      if (ppn.length) activeSource.ppn = [...ppn, { code: "-", label: "- (Tanpa PPN)" }];
+      if (pph.length) activeSource.pph = [...pph, { code: "0", label: "0 (PPH 0)" }, { code: "-", label: "- (Tanpa PPH)" }];
+      if (sup.length) activeSource.suppliers = ensureRequiredSuppliers(sup);
+      populateOptions();
+    }
+
+    function readExcelFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(XLSX.read(new Uint8Array(e.target.result), { type: "array", cellDates: true }));
+        reader.onerror = reject;
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    document.getElementById("fileTemplate").addEventListener("change", async e => {
+      clearAlert();
+      const file = e.target.files[0]; if (!file) return;
+      templateWorkbook = await readExcelFile(file);
+      const st = document.getElementById("statusTemplate");
+      if (!templateWorkbook.Sheets["SOURCE"] || !templateWorkbook.Sheets["DATA UPLOAD"]) {
+        st.textContent = "Sheet SOURCE / DATA UPLOAD tidak lengkap"; st.classList.add("err");
+      } else {
+        st.textContent = `✓ Siap · ${file.name}`; st.classList.remove("err");
+        extractSourceFromWorkbook(templateWorkbook);
+      }
+    });
+
+    document.getElementById("fileSource").addEventListener("change", async e => {
+      clearAlert();
+      const file = e.target.files[0]; if (!file) return;
+      const wb = await readExcelFile(file);
+      const firstSheet = wb.SheetNames[0];
+      sourceRowsRaw = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { header: 1, defval: "" });
+      const st = document.getElementById("statusSource");
+      st.textContent = `✓ Siap · ${file.name} (${firstSheet})`; st.classList.remove("err");
+    });
+
+    function getDefaults() {
+      return {
+        cabang: document.getElementById("defCabang").value,
+        divisi: document.getElementById("defDivisi").value,
+        dari: document.getElementById("defDari").value.trim(),
+        kepada: document.getElementById("defKepada").value.trim(),
+        jenisAnggaran: normalizeJenisAnggaran(document.getElementById("defJenisAnggaran").value),
+        tagihan: normalizeTagihan(document.getElementById("defTagihan").value),
+        ppn: document.getElementById("defPPN").value,
+        pph: document.getElementById("defPPH").value,
+        kebutuhan: document.getElementById("defKebutuhan").value.trim(),
+        supplier: document.getElementById("defSupplier").value.trim()
+      };
+    }
+
+    function detectHeaderAndMap(rows) {
+      let bestRowIdx = -1, bestMap = {}, bestScore = 0;
+      for (let r = 0; r < Math.min(rows.length, 15); r++) {
+        const row = rows[r] || [], map = {}; let score = 0;
+        row.forEach((cell, cIdx) => {
+          const k = normKey(cell); if (!k) return;
+          for (const [field, aliases] of Object.entries(HEADER_ALIASES)) {
+            if (aliases.includes(k) && map[field] === undefined) { map[field] = cIdx; score += (field === "tanggal" ? 3 : 1); }
+          }
+        });
+        if (map.tanggal !== undefined && score > bestScore) { bestScore = score; bestRowIdx = r; bestMap = map; }
+      }
+      return { headerRow: bestRowIdx, colMap: bestMap };
+    }
+
+    function parseMonthYear(val) {
+      if (val === null || val === undefined || val === "") return null;
+      if (val instanceof Date && !isNaN(val.getTime())) return { month: val.getMonth() + 1, year: val.getFullYear(), dateObj: val };
+      if (typeof val === "number" && val > 20000 && val < 60000) {
+        const p = XLSX.SSF.parse_date_code(val);
+        if (p && p.m >= 1 && p.m <= 12) return { month: p.m, year: p.y, dateObj: new Date(p.y, p.m - 1, p.d || 1) };
+      }
+      const str = normKey(val);
+      let m = str.match(/^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?$/);
+      if (m) return { month: +m[2], year: +m[1], dateObj: new Date(+m[1], +m[2] - 1, 1) };
+      m = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+      if (m) {
+        const d = +m[1], mo = +m[2], yr = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+        if (mo >= 1 && mo <= 12) return { month: mo, year: yr, dateObj: new Date(yr, mo - 1, d || 1) };
+      }
+      m = str.match(/^(\d{1,2})[-/](\d{4})$/);
+      if (m) return { month: +m[1], year: +m[2], dateObj: new Date(+m[2], +m[1] - 1, 1) };
+      if (/^\d{1,2}$/.test(str) && +str >= 1 && +str <= 12) return { month: +str, year: null, dateObj: null };
+      let foundMonth = null, foundYear = null;
+      for (const t of str.split(/[\s\-/]+/)) {
+        if (MONTH_NAMES[t]) foundMonth = MONTH_NAMES[t];
+        if (/^\d{4}$/.test(t)) foundYear = +t;
+      }
+      if (foundMonth) return { month: foundMonth, year: foundYear, dateObj: foundYear ? new Date(foundYear, foundMonth - 1, 1) : null };
+      const d = new Date(str);
+      return !isNaN(d.getTime()) ? { month: d.getMonth() + 1, year: d.getFullYear(), dateObj: d } : null;
+    }
+
+    const toNum = v => typeof v === "number" ? (isFinite(v) ? v : 0) : (isFinite(Number(String(v ?? "").replace(/[^\d.-]/g, ""))) ? Number(String(v ?? "").replace(/[^\d.-]/g, "")) : 0);
+
+    function optList(arr, current, getVal = x => x, getLbl = x => x) {
+      const vals = arr.map(getVal);
+      const extra = current && !vals.includes(current) ? `<option value="${current}" selected>${current}</option>` : "";
+      return extra + arr.map(x => {
+        const v = getVal(x), l = getLbl(x);
+        return `<option value="${v}" ${v === current ? "selected" : ""}>${l}</option>`;
+      }).join("");
+    }
+
+    function renderSupplierReport() {
+      const q = normSupplierKey(document.getElementById("searchSupplierReport").value);
+      const statusFilter = document.getElementById("filterSupplierStatus").value;
+      const filtered = lastSupplierReport
+        .map((r, idx) => ({ r, idx }))
+        .filter(({ r }) => {
+          const matchText = !q || normSupplierKey(r.raw).includes(q) || normSupplierKey(r.mapped).includes(q) || normSupplierKey(r.suggestion).includes(q);
+          const matchStatus = statusFilter === "all"
+            || (statusFilter === "unmatched" && r.status !== "Cocok")
+            || (statusFilter === "matched" && r.status === "Cocok");
+          return matchText && matchStatus;
+        });
+
+      const cocok = lastSupplierReport.filter(x => x.status === "Cocok").length;
+      const belum = lastSupplierReport.length - cocok;
+      document.getElementById("supplierKpi").innerHTML = `
+        <span>Total: ${lastSupplierReport.length}</span>
+        <span>Cocok: ${cocok}</span>
+        <span>Belum cocok: ${belum}</span>
+      `;
+      const tbl = document.getElementById("supplierTable");
+      tbl.innerHTML = `
+        <thead>
+          <tr><th>#</th><th>Supplier Sumber</th><th>Baris</th><th>Status</th><th>Cari &amp; Cocokkan Supplier (SOURCE)</th><th>Pilihan Terpilih</th></tr>
+        </thead>
+        <tbody>
+          ${filtered.map(({ r, idx }, pos) => `
+            <tr>
+              <td>${pos + 1}</td>
+              <td>${r.raw}</td>
+              <td>${r.count}</td>
+              <td><span class="badge ${r.status === "Cocok" ? "badge-ok" : "badge-warn"}">${r.status}</span></td>
+              <td class="row-sup-wrap">
+                <input type="text" class="row-sup-search" data-idx="${idx}" placeholder="Ketik untuk mencari supplier SOURCE..." value="" autocomplete="off" />
+                ${r.suggestion && r.status !== "Cocok" ? `<span class="sub-note">Saran: ${escAttr(r.suggestion)}</span>` : ""}
+                <div class="row-sup-results" id="rowSupRes_${idx}"></div>
+              </td>
+              <td>
+                <select class="sup-map" data-idx="${idx}">
+                  <option value="">-- Biarkan (${r.raw}) --</option>
+                  <option value="Other" ${r.mapped === "Other" ? "selected" : ""}>Other</option>
+                  ${activeSource.suppliers.map(s => `<option value="${escAttr(s)}" ${r.mapped === s ? "selected" : ""}>${s}</option>`).join("")}
+                </select>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      `;
+
+      tbl.querySelectorAll(".row-sup-search").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const idx = +inp.dataset.idx;
+          const box = document.getElementById(`rowSupRes_${idx}`);
+          const term = normSupplierKey(inp.value);
+          if (!term) { box.style.display = "none"; box.innerHTML = ""; return; }
+          const hits = activeSource.suppliers.filter(s => normSupplierKey(s).includes(term)).slice(0, 15);
+          if (!hits.length) {
+            box.innerHTML = `<button type="button" disabled>Tidak ditemukan di SOURCE</button>`;
+            box.style.display = "block";
+            return;
+          }
+          box.innerHTML = hits.map(s => `<button type="button" data-val="${escAttr(s)}">${s}</button>`).join("");
+          box.style.display = "block";
+          box.querySelectorAll("button[data-val]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              const chosen = btn.dataset.val;
+              lastSupplierReport[idx].mapped = chosen;
+              lastSupplierReport[idx].suggestion = chosen;
+              lastSupplierReport[idx].status = "Cocok";
+              renderSupplierReport();
+            });
+          });
+        });
+      });
+
+      tbl.querySelectorAll(".sup-map").forEach(sel => {
+        sel.addEventListener("change", () => {
+          const idx = +sel.dataset.idx;
+          lastSupplierReport[idx].mapped = sel.value || lastSupplierReport[idx].raw;
+          lastSupplierReport[idx].status = activeSource.suppliers.some(s => normSupplierKey(s) === normSupplierKey(lastSupplierReport[idx].mapped)) ? "Cocok" : "Belum cocok";
+          renderSupplierReport();
+        });
+      });
+    }
+
+    function renderPreviewTable() {
+      const tbl = document.getElementById("previewTable");
+      tbl.innerHTML = `
+        <thead>
+          <tr>
+            <th>#</th><th>Cabang</th><th>Tanggal (DD-MM-YY)</th><th>Divisi</th><th>Dari</th><th>Kepada</th>
+            <th>perihal (Auto Item 1)</th><th>keterangan_anggaran (Auto Item 1)</th>
+            <th>Kebutuhan</th><th>Jenis Anggaran</th><th>Jenis Aset (Manual)</th><th>Tagihan</th>
+            <th>PPN</th><th>PPH</th><th>Supplier</th>
+            <th>Item 1</th><th>Item 2</th><th>Item 3</th><th>Item 4</th><th>Item 5</th>
+            <th>Total</th><th>Grand Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${lastOutRows.map((r, i) => `
+            <tr>
+              <td>${i + 1}</td>
+              <td><select class="row-edit" data-r="${i}" data-c="0">${optList(activeSource.cabang, r[0])}</select></td>
+              <td><input class="row-edit" data-r="${i}" data-c="1" value="${escAttr(r[1])}" placeholder="21-07-26" /></td>
+              <td><select class="row-edit" data-r="${i}" data-c="2">${optList(activeSource.divisi, r[2], x => x.code, x => x.code)}</select></td>
+              <td><input class="row-edit" data-r="${i}" data-c="3" value="${escAttr(r[3])}" /></td>
+              <td><input class="row-edit" data-r="${i}" data-c="4" value="${escAttr(r[4])}" /></td>
+              <td><input class="row-edit" data-r="${i}" data-c="5" value="${escAttr(r[5])}" placeholder="Otomatis dari Item 1 (bisa diedit)..." /></td>
+              <td><input class="row-edit" data-r="${i}" data-c="6" value="${escAttr(r[6])}" placeholder="Otomatis dari Item 1 (bisa diedit)..." /></td>
+              <td><input class="row-edit" data-r="${i}" data-c="7" list="kebutuhanList" value="${escAttr(r[7])}" /></td>
+              <td><select class="row-edit" data-r="${i}" data-c="8">${optList(JENIS_ANGGARAN_OPTIONS, normalizeJenisAnggaran(r[8]))}</select></td>
+              <td><select class="row-edit" data-r="${i}" data-c="9">${optList(JENIS_ASET_OPTIONS, normalizeJenisAset(r[9]))}</select></td>
+              <td><select class="row-edit" data-r="${i}" data-c="10">${optList(TAGIHAN_OPTIONS, normalizeTagihan(r[10]))}</select></td>
+              <td><select class="row-edit" data-r="${i}" data-c="14">${optList(activeSource.ppn, r[14], x => x.code, x => x.code)}</select></td>
+              <td><select class="row-edit" data-r="${i}" data-c="15">${optList(activeSource.pph, r[15], x => x.code, x => x.code)}</select></td>
+              <td><input class="row-edit" data-r="${i}" data-c="18" list="supplierList" value="${escAttr(r[18])}" /></td>
+              <td>${r[21] ?? ""}</td>
+              <td>${r[25] ?? ""}</td>
+              <td>${r[29] ?? ""}</td>
+              <td>${r[33] ?? ""}</td>
+              <td>${r[37] ?? ""}</td>
+              <td>${Number(r[13] || 0).toLocaleString("id-ID")}</td>
+              <td>${Number(r[16] || 0).toLocaleString("id-ID")}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      `;
+      tbl.querySelectorAll(".row-edit").forEach(el => {
+        el.addEventListener("change", () => {
+          const r = +el.dataset.r, c = +el.dataset.c;
+          lastOutRows[r][c] = el.value;
+          if (c === 1) {
+            lastOutRows[r][17] = el.value;
+            lastOutRows[r][19] = el.value;
+          }
+          if (c === 14) {
+            lastOutRows[r][16] = toNum(lastOutRows[r][13]) * (1 + toNum(el.value) / 100);
+          }
+        });
+      });
+    }
+
+    document.getElementById("btnApplyAll").addEventListener("click", () => {
+      if (!lastOutRows.length) { showAlert("Belum ada baris hasil. Klik 'Proses Excel →' terlebih dahulu."); return; }
+      clearAlert();
+      const def = getDefaults();
+      for (const r of lastOutRows) {
+        r[0] = def.cabang; r[2] = def.divisi; r[3] = def.dari; r[4] = def.kepada;
+        r[7] = def.kebutuhan; r[8] = def.jenisAnggaran; r[10] = def.tagihan;
+        r[14] = def.ppn; r[15] = def.pph;
+        if (def.supplier) r[18] = def.supplier;
+        r[16] = toNum(r[13]) * (1 + toNum(def.ppn) / 100);
+      }
+      renderPreviewTable();
+      document.getElementById("summaryText").textContent = `✓ Default diterapkan ke ${lastOutRows.length} baris (perihal & keterangan_anggaran tetap ikut Item 1 / editan manual, Jenis Aset manual per baris).`;
+    });
+
+    document.getElementById("btnApplySupplierMap").addEventListener("click", () => {
+      if (!lastOutRows.length || !lastSupplierReport.length) return;
+      const mapByRaw = new Map(lastSupplierReport.map(x => [normSupplierKey(x.raw), x.mapped || x.raw]));
+      for (const r of lastOutRows) {
+        const cur = normSupplierKey(r[18]);
+        if (mapByRaw.has(cur)) r[18] = mapByRaw.get(cur);
+      }
+      renderPreviewTable();
+      renderSupplierReport();
+      document.getElementById("summaryText").textContent = "✓ Pemetaan supplier diterapkan ke semua baris hasil.";
+    });
+
+    document.getElementById("btnAutoMatchAll").addEventListener("click", () => {
+      if (!lastSupplierReport.length) return;
+      let applied = 0;
+      for (const r of lastSupplierReport) {
+        if (r.status !== "Cocok" && r.suggestion) {
+          r.mapped = r.suggestion;
+          r.status = "Cocok";
+          applied += 1;
+        }
+      }
+      const mapByRaw = new Map(lastSupplierReport.map(x => [normSupplierKey(x.raw), x.mapped || x.raw]));
+      for (const row of lastOutRows) {
+        const cur = normSupplierKey(row[18]);
+        if (mapByRaw.has(cur)) row[18] = mapByRaw.get(cur);
+      }
+      renderPreviewTable();
+      renderSupplierReport();
+      const cocokCount = lastSupplierReport.filter(x => x.status === "Cocok").length;
+      document.getElementById("summaryText").textContent =
+        `✓ Cocokkan otomatis diterapkan ke ${applied} supplier · Cocok: ${cocokCount}/${lastSupplierReport.length}`;
+    });
+
+    document.getElementById("btnProses").addEventListener("click", () => {
+      clearAlert();
+      if (!templateWorkbook || !sourceRowsRaw) { showAlert("Harap unggah Template anggaran dan Data bulanan terlebih dahulu."); return; }
+      const targetMonthVal = document.getElementById("bulanSelect").value;
+      const isAllMonths = targetMonthVal === "all";
+      const targetMonth = isAllMonths ? null : +targetMonthVal;
+      const targetYearRaw = document.getElementById("tahunInput").value.trim();
+      const targetYear = targetYearRaw ? +targetYearRaw : null;
+      const def = getDefaults();
+
+      const { headerRow, colMap } = detectHeaderAndMap(sourceRowsRaw);
+      if (headerRow === -1 || colMap.tanggal === undefined) {
+        showAlert('Kolom "tanggal" atau "bulan" tidak ditemukan pada baris judul data bulanan.'); return;
+      }
+
+      const supMap = new Map(activeSource.suppliers.map(s => [normSupplierKey(s), s]));
+      const filtered = [];
+      for (let r = headerRow + 1; r < sourceRowsRaw.length; r++) {
+        const row = sourceRowsRaw[r] || [];
+        if (row.every(c => String(c ?? "").trim() === "")) continue;
+        const parsed = parseMonthYear(row[colMap.tanggal]);
+        if (!parsed) continue;
+        if (!isAllMonths && parsed.month !== targetMonth) continue;
+        if (targetYear !== null && parsed.year !== null && parsed.year !== targetYear) continue;
+        filtered.push({ row, parsed });
+      }
+      if (!filtered.length) { showAlert("Tidak ada baris yang cocok dengan bulan/tahun yang dipilih."); return; }
+
+      const groups = new Map(), reportMap = new Map();
+      for (const { row, parsed } of filtered) {
+        const cabang = def.cabang || (colMap.cabang !== undefined ? String(row[colMap.cabang] || "").trim() : "") || "SME-Jakarta";
+        const perihalSrc = colMap.perihal !== undefined ? String(row[colMap.perihal] || "").trim() : "";
+        const supRaw = def.supplier || (colMap.supplier !== undefined ? String(row[colMap.supplier] || "").trim() : "");
+        const supNorm = normSupplierKey(supRaw);
+        const supExact = supMap.get(supNorm);
+        const suggestion = supExact
+          || activeSource.suppliers.find(s => {
+            const a = normSupplierKey(s);
+            return supNorm && (a.includes(supNorm) || supNorm.includes(a));
+          })
+          || "";
+
+        const sk = supNorm || normKey(supRaw);
+        if (!reportMap.has(sk)) {
+          reportMap.set(sk, {
+            raw: supRaw,
+            count: 0,
+            suggestion,
+            mapped: supExact || suggestion || supRaw,
+            status: supExact ? "Cocok" : "Belum cocok"
+          });
+        }
+        reportMap.get(sk).count += 1;
+
+        const key = `${cabang}|${parsed.month}-${parsed.year || ""}|${perihalSrc}|${normSupplierKey(supExact || supRaw)}`;
+        if (!groups.has(key)) groups.set(key, { meta: { cabang, perihalSrc, supplier: supExact || supRaw, parsed, row }, items: [] });
+
+        const itemName = colMap.item !== undefined ? String(row[colMap.item] || perihalSrc || "").trim() : perihalSrc;
+        const qty = colMap.qty !== undefined ? toNum(row[colMap.qty]) || 1 : 1;
+        const hargaSatuan = colMap.harga_satuan !== undefined ? toNum(row[colMap.harga_satuan]) : 0;
+        const hargaTotal = colMap.harga_total !== undefined && toNum(row[colMap.harga_total]) > 0 ? toNum(row[colMap.harga_total]) : qty * hargaSatuan;
+        const rowJenisAset = colMap.jenis_aset !== undefined ? String(row[colMap.jenis_aset] || "").trim() : "";
+        const rowJenisAnggaran = colMap.jenis_anggaran !== undefined && String(row[colMap.jenis_anggaran] || "").trim()
+          ? normalizeJenisAnggaran(row[colMap.jenis_anggaran]) : def.jenisAnggaran;
+        const rowTagihan = colMap.tagihan !== undefined && String(row[colMap.tagihan] || "").trim()
+          ? normalizeTagihan(row[colMap.tagihan]) : def.tagihan;
+        groups.get(key).items.push({ itemName, qty, hargaSatuan, hargaTotal, jenisAset: rowJenisAset, jenisAnggaran: rowJenisAnggaran, tagihan: rowTagihan });
+      }
+
+      const outRows = [];
+      for (const g of groups.values()) {
+        for (let i = 0; i < g.items.length; i += 5) {
+          const chunk = g.items.slice(i, i + 5);
+          const totalAnggaran = chunk.reduce((acc, it) => acc + (it.hargaTotal || it.qty * it.hargaSatuan), 0);
+          const grandTotal = totalAnggaran * (1 + toNum(def.ppn) / 100);
+          const dateFormatted = formatDDMMYY(g.meta.parsed.dateObj);
+          const item1Name = String(chunk[0]?.itemName || g.meta.perihalSrc || "").trim();
+
+          const jenisAsetRow = chunk[0]?.jenisAset ? normalizeJenisAset(chunk[0].jenisAset) : "Biaya";
+          const jenisAnggaranRow = chunk[0]?.jenisAnggaran || def.jenisAnggaran;
+          const tagihanRow = chunk[0]?.tagihan || def.tagihan;
+
+          const row41 = [
+            g.meta.cabang, dateFormatted, def.divisi, def.dari, def.kepada,
+            item1Name, item1Name, def.kebutuhan, jenisAnggaranRow, jenisAsetRow, tagihanRow,
+            "", "", totalAnggaran, def.ppn, def.pph, grandTotal,
+            dateFormatted, g.meta.supplier, dateFormatted, ""
+          ];
+          for (let k = 0; k < 5; k++) {
+            const it = chunk[k];
+            if (it) row41.push(it.itemName, it.qty, it.hargaSatuan, it.hargaTotal || it.qty * it.hargaSatuan);
+            else row41.push("", "", "", "");
+          }
+          outRows.push(row41);
+        }
+      }
+
+      const existingAOA = XLSX.utils.sheet_to_json(templateWorkbook.Sheets["DATA UPLOAD"], { header: 1, defval: "" });
+      lastHeaderOnly = existingAOA.slice(0, 2);
+      lastOutRows = outRows;
+      lastSupplierReport = Array.from(reportMap.values());
+
+      const cocokCount = lastSupplierReport.filter(x => x.status === "Cocok").length;
+      document.getElementById("summaryText").textContent =
+        `✓ Selesai: ${outRows.length} baris hasil (${filtered.length} baris sumber) · Supplier cocok: ${cocokCount}/${lastSupplierReport.length}`;
+      renderPreviewTable();
+      renderSupplierReport();
+      document.getElementById("resultBox").style.display = "block";
+    });
+
+    document.getElementById("btnDownloadXlsx").addEventListener("click", () => {
+      clearAlert();
+      if (!lastOutRows.length) {
+        showAlert("Belum ada data untuk diunduh. Klik 'Proses Excel →' terlebih dahulu.");
+        return;
+      }
+      if (typeof XLSX === "undefined") {
+        showAlert("Library Excel (SheetJS) gagal dimuat. Pastikan koneksi internet aktif lalu muat ulang halaman.");
+        return;
+      }
+      try {
+        const outWb = XLSX.utils.book_new();
+        const headerRows = (lastHeaderOnly && lastHeaderOnly.length > 0)
+          ? lastHeaderOnly.map(row => Array.isArray(row) ? [...row] : [])
+          : [[]];
+        if (!headerRows[0]) headerRows[0] = [];
+        headerRows[0][5] = "perihal";
+        headerRows[0][6] = "keterangan_anggaran";
+
+        const dataAOA = headerRows.concat(lastOutRows);
+        const wsUpload = XLSX.utils.aoa_to_sheet(dataAOA);
+        XLSX.utils.book_append_sheet(outWb, wsUpload, "DATA UPLOAD");
+
+        // Gunakan array bersih dari SOURCE agar tidak ikut metadata/data validation rusak dari file asli
+        if (sourceAOAForExport && sourceAOAForExport.length > 0) {
+          const wsSourceClean = XLSX.utils.aoa_to_sheet(sourceAOAForExport);
+          XLSX.utils.book_append_sheet(outWb, wsSourceClean, "SOURCE");
+        }
+
+        const bulanRaw = document.getElementById("bulanSelect").value;
+        const bulanSlug = bulanRaw === "all"
+          ? "semua_bulan"
+          : document.getElementById("bulanSelect").selectedOptions[0].text.toLowerCase();
+        const tahun = document.getElementById("tahunInput").value || "ALL";
+        const filename = `upload_anggaran_${bulanSlug}_${tahun}.xlsx`;
+
+        const wbout = XLSX.write(outWb, { bookType: "xlsx", type: "array" });
+        const blob = new Blob([wbout], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (err) {
+        console.error(err);
+        showAlert("Gagal mengunduh .xlsx: " + (err && err.message ? err.message : err));
+      }
+    });
+
+    document.getElementById("btnDownloadReport").addEventListener("click", () => {
+      if (!lastSupplierReport.length) return;
+      const lines = ["Supplier Sumber,Jumlah Baris,Status,Saran SOURCE,Mapping Dipilih"];
+      for (const r of lastSupplierReport) {
+        const esc = s => `"${String(s || "").replace(/"/g, '""')}"`;
+        lines.push([esc(r.raw), r.count, esc(r.status), esc(r.suggestion), esc(r.mapped)].join(","));
+      }
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "laporan_supplier.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      clearAlert();
+      document.getElementById("fileTemplate").value = ""; document.getElementById("fileSource").value = "";
+      document.getElementById("statusTemplate").textContent = "Belum dipilih"; document.getElementById("statusSource").textContent = "Belum dipilih";
+      document.getElementById("searchSupplierDef").value = ""; document.getElementById("defSupplier").value = "";
+      document.getElementById("searchSupplierReport").value = "";
+      document.getElementById("filterSupplierStatus").value = "all";
+      renderSupplierSearchResults("");
+      document.getElementById("resultBox").style.display = "none";
+      templateWorkbook = null; sourceAOAForExport = null; sourceRowsRaw = null; lastOutRows = []; lastSupplierReport = [];
+    });
+
+    populateOptions();
+  </script>
+</body>
+</html>
+</html>
